@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit, Logger, Optional } from '@nestjs/common';
 import { AuthenticatedSocket, SmartSocketUser } from '../interfaces/socket-options.interface';
-import * as jwt from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 
 export interface JwtPayload {
   sub: string | number;
@@ -48,8 +48,12 @@ export class JwtAuthService implements OnModuleInit {
     }
   }
 
-  extractTokenFromHandshake(handshake: { headers: Record<string, string | string[]> }): string | null {
-    const authHeader = handshake.headers.authorization;
+  extractTokenFromHandshake(handshake: unknown): string | null {
+    const handshakeObj = handshake as { headers?: Record<string, string | string[] | undefined> };
+    const headers = handshakeObj.headers;
+    if (!headers) return null;
+
+    const authHeader = headers.authorization;
     if (!authHeader) return null;
 
     if (Array.isArray(authHeader)) {
@@ -80,6 +84,6 @@ export class JwtAuthService implements OnModuleInit {
     return jwt.sign(payload, this.secret, {
       algorithm: this.algorithm,
       expiresIn: expiresIn || '24h',
-    });
+    } as jwt.SignOptions);
   }
 }

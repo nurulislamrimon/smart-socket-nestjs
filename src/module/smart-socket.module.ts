@@ -6,6 +6,9 @@ import {
   OnModuleInit,
   Logger,
   DynamicModule,
+  Provider,
+  InjectionToken,
+  Type,
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SocketOptions } from '../interfaces/socket-options.interface';
@@ -44,7 +47,7 @@ export class SmartSocketModule implements NestModule, OnModuleInit {
   }
 
   static forRoot(options: SocketOptions): DynamicModule {
-    const providers: unknown[] = [
+    const providers: Provider[] = [
       SocketRegistry,
       SmartSocketService,
       {
@@ -83,51 +86,56 @@ export class SmartSocketModule implements NestModule, OnModuleInit {
 
   static forRootAsync(options: {
     useFactory: (...args: unknown[]) => SocketOptions | Promise<SocketOptions>;
-    inject?: unknown[];
-    imports?: unknown[];
+    inject?: (InjectionToken | string)[];
+    imports?: (Type<unknown> | DynamicModule | Promise<DynamicModule>)[];
   }): DynamicModule {
+    const injectTokens: (InjectionToken | string)[] = options.inject || [];
+    const importModules: (Type<unknown> | DynamicModule | Promise<DynamicModule>)[] = options.imports || [];
+
+    const allProviders: Provider[] = [
+      SocketRegistry,
+      SmartSocketService,
+      {
+        provide: SMART_SOCKET_OPTIONS,
+        useFactory: options.useFactory,
+        inject: injectTokens,
+      },
+      {
+        provide: RateLimiterService,
+        useFactory: (socketOptions: SocketOptions) => {
+          if (socketOptions.enableRateLimiting) {
+            return new RateLimiterService(socketOptions.rateLimitOptions);
+          }
+          return null;
+        },
+        inject: [SMART_SOCKET_OPTIONS],
+      },
+      {
+        provide: JwtAuthService,
+        useFactory: (socketOptions: SocketOptions) => {
+          if (socketOptions.jwtSecret) {
+            return new JwtAuthService(socketOptions.jwtSecret, socketOptions.jwtAlgorithm);
+          }
+          return null;
+        },
+        inject: [SMART_SOCKET_OPTIONS],
+      },
+      {
+        provide: SmartSocketRedisAdapter,
+        useFactory: (socketOptions: SocketOptions) => {
+          if (socketOptions.redis) {
+            return new SmartSocketRedisAdapter(socketOptions.redis);
+          }
+          return null;
+        },
+        inject: [SMART_SOCKET_OPTIONS],
+      },
+    ];
+
     return {
       module: SmartSocketModule,
-      imports: options.imports || [],
-      providers: [
-        SocketRegistry,
-        SmartSocketService,
-        {
-          provide: SMART_SOCKET_OPTIONS,
-          useFactory: options.useFactory,
-          inject: options.inject || [],
-        },
-        {
-          provide: RateLimiterService,
-          useFactory: (socketOptions: SocketOptions) => {
-            if (socketOptions.enableRateLimiting) {
-              return new RateLimiterService(socketOptions.rateLimitOptions);
-            }
-            return null;
-          },
-          inject: [SMART_SOCKET_OPTIONS],
-        },
-        {
-          provide: JwtAuthService,
-          useFactory: (socketOptions: SocketOptions) => {
-            if (socketOptions.jwtSecret) {
-              return new JwtAuthService(socketOptions.jwtSecret, socketOptions.jwtAlgorithm);
-            }
-            return null;
-          },
-          inject: [SMART_SOCKET_OPTIONS],
-        },
-        {
-          provide: SmartSocketRedisAdapter,
-          useFactory: (socketOptions: SocketOptions) => {
-            if (socketOptions.redis) {
-              return new SmartSocketRedisAdapter(socketOptions.redis);
-            }
-            return null;
-          },
-          inject: [SMART_SOCKET_OPTIONS],
-        },
-      ],
+      imports: importModules,
+      providers: allProviders,
       exports: [SmartSocketService, SocketRegistry],
     };
   }

@@ -1,15 +1,15 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
-import { Server, Adapter } from 'socket.io';
-import { createAdapter, RedisAdapter, RedisAdapterOptions } from '@socket.io/redis-adapter';
-import { createClient, RedisClientType } from 'ioredis';
+import { createAdapter } from '@socket.io/redis-adapter';
+import Redis from 'ioredis';
 import { RedisAdapterOptions as AppRedisAdapterOptions } from '../interfaces/socket-options.interface';
 
 @Injectable()
 export class SmartSocketRedisAdapter implements OnModuleInit {
   private readonly logger = new Logger(SmartSocketRedisAdapter.name);
-  private pubClient: RedisClientType;
-  private subClient: RedisClientType;
-  private adapter: RedisAdapter | null = null;
+  private pubClient: Redis;
+  private subClient: Redis;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private adapter: any = null;
 
   constructor(private readonly options?: AppRedisAdapterOptions) {}
 
@@ -22,7 +22,7 @@ export class SmartSocketRedisAdapter implements OnModuleInit {
     await this.initialize();
   }
 
-  async initialize(): Promise<RedisAdapter | null> {
+  async initialize(): Promise<void> {
     try {
       const redisOptions: Record<string, unknown> = {};
 
@@ -35,35 +35,26 @@ export class SmartSocketRedisAdapter implements OnModuleInit {
         if (this.options?.db) redisOptions.db = this.options.db;
       }
 
-      this.pubClient = createClient(redisOptions) as RedisClientType;
-      this.subClient = createClient(redisOptions) as RedisClientType;
+      this.pubClient = new Redis(redisOptions) as Redis;
+      this.subClient = new Redis(redisOptions) as Redis;
 
-      await Promise.all([this.pubClient.connect(), this.subClient.connect()]);
-
-      const adapterOptions: RedisAdapterOptions = {
-        pubClient: this.pubClient,
-        subClient: this.subClient,
-      };
-
-      this.adapter = createAdapter(adapterOptions);
+      this.adapter = createAdapter(this.pubClient, this.subClient);
       this.logger.log('Redis adapter initialized successfully');
-
-      return this.adapter;
     } catch (error) {
-      this.logger.error(`Failed to initialize Redis adapter as Error).message: ${(error}`);
-      return null;
+      this.logger.error(`Failed to initialize Redis adapter: ${(error as Error).message}`);
     }
   }
 
-  getAdapter(): Adapter | null {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  getAdapter(): any {
     return this.adapter;
   }
 
-  getPubClient(): RedisClientType | null {
+  getPubClient(): Redis | null {
     return this.pubClient || null;
   }
 
-  getSubClient(): RedisClientType | null {
+  getSubClient(): Redis | null {
     return this.subClient || null;
   }
 

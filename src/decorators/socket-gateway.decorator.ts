@@ -8,15 +8,20 @@ export interface SocketGatewayMetadata {
   options?: Record<string, unknown>;
 }
 
+export interface SocketEventMetadata {
+  event: string;
+  method: string | symbol;
+}
+
 export function SocketGateway(
   namespace: string,
   options?: Record<string, unknown>,
 ): ClassDecorator {
-  return (target: unknown) => {
+  return (target: Function) => {
     SetMetadata(SOCKET_GATEWAY_METADATA, {
       namespace,
       options,
-    } as SocketGatewayMetadata)(target as object);
+    } as SocketGatewayMetadata)(target);
   };
 }
 
@@ -31,9 +36,9 @@ export function SocketEvent(event: string): MethodDecorator {
 }
 
 export function getSocketGatewayMetadata(target: unknown): SocketGatewayMetadata | undefined {
-  return Reflect.getMetadata(SOCKET_GATEWAY_METADATA, target);
+  return Reflect.getMetadata(SOCKET_GATEWAY_METADATA, target as Object);
 }
 
-export function getSocketEventMetadata(target: unknown): Array<{ event: string; method: string | symbol }> {
-  return Reflect.getMetadata(SOCKET_EVENT_METADATA, target) || [];
+export function getSocketEventMetadata(target: unknown): SocketEventMetadata[] {
+  return Reflect.getMetadata(SOCKET_EVENT_METADATA, target as Object) || [];
 }

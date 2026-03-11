@@ -1,6 +1,5 @@
-import { NestGateway } from '@nestjs/websockets';
 import { Type } from '@nestjs/common';
-import { ServerOptions, Socket, Adapter } from 'socket.io';
+import { ServerOptions, Socket } from 'socket.io';
 import { RateLimitOptions } from './rate-limit.interface';
 
 export interface SmartSocketUser {
@@ -68,7 +67,7 @@ export interface EventMetadata {
 
 export interface GatewayMetadata {
   namespace: string;
-  target: Type<NestGateway>;
+  target: Type<unknown>;
   options?: SocketOptions;
 }
 
